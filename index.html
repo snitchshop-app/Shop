@@ -184,13 +184,22 @@
     align-items: center;
     justify-content: center;
   }
+  .banner-item { position: relative; }
   .banner-item img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: center;
     display: block;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity .6s;
   }
+  .banner-item img.on { opacity: 1; }
+  .banner-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 6px; z-index: 2; }
+  .banner-dots button { width: 7px; height: 7px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.55); box-shadow: 0 0 3px rgba(0,0,0,.35); cursor: pointer; transition: all .25s; }
+  .banner-dots button.on { background: #fff; width: 18px; border-radius: 4px; }
 
   .tab-bar { display: flex; gap: 8px; padding: 12px 0 0; flex-shrink: 0; }
 .tab-btn { flex: 1; padding: 10px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--text); background: var(--surface); color: var(--text2); font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color .18s; display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -455,7 +464,7 @@
   <div class="scroll no-cart-pad" id="main-scroll">
     <!-- PROMO BANNER -->
     <div class="banner-item" id="banner-promo" style="margin: 16px 0 20px;">
-      <img src="images/banner-elfliq.webp" alt="Dostawa Elfliq" onerror="this.style.display='none'">
+      <img class="on" src="images/banner-elfliq.webp" alt="Dostawa Elfliq" onerror="this.style.display='none'">
     </div>
 
     <!-- TABS -->
@@ -2792,6 +2801,45 @@ function openModelFromAll(catId, modelId) {
     window.open('https://t.me/SnitchShopManager', '_blank');
   }
   
+  
+  // ===== BANERY (karuzela na górze sklepu) =====
+  // Aby dodać nowy baner: wgraj plik do images/ (proporcje 746:400) i dopisz linię w BANNERS.
+  // Banery zmieniają się po kolei, kropki pojawiają się automatycznie, gdy banerów jest więcej niż 1.
+  (function () {
+    const BANNERS = [
+      { src: 'images/banner-elfliq.webp', alt: 'Dostawa Elfliq' },
+      { src: 'images/banner-lostmary.webp', alt: 'Nowość LOST MARY' }
+    ];
+    const BANNER_MS = 3000; // czas jednego banera, ms
+    function start() {
+      const box = document.getElementById('banner-promo');
+      if (!box || BANNERS.length < 2) return;
+      box.innerHTML = BANNERS.map((b, i) =>
+        '<img src="' + b.src + '" alt="' + b.alt + '" class="' + (i === 0 ? 'on' : '') + '" onerror="this.dataset.bad=1;this.style.display=\'none\'">'
+      ).join('') +
+        '<div class="banner-dots">' + BANNERS.map((b, i) => '<button type="button" aria-label="' + (i + 1) + '" data-bn="' + i + '" class="' + (i === 0 ? 'on' : '') + '"></button>').join('') + '</div>';
+      const imgs = () => box.querySelectorAll('img');
+      const dots = () => box.querySelectorAll('.banner-dots button');
+      let idx = 0, hold = 0;
+      function show(i) {
+        const n = BANNERS.length; idx = (i + n) % n;
+        imgs().forEach((el, k) => el.classList.toggle('on', k === idx));
+        dots().forEach((el, k) => el.classList.toggle('on', k === idx));
+      }
+      function next() {
+        for (let s = 1; s <= BANNERS.length; s++) {
+          const k = (idx + s) % BANNERS.length;
+          if (!imgs()[k].dataset.bad) { show(k); return; }
+        }
+      }
+      setInterval(() => { if (Date.now() >= hold && !document.hidden) next(); }, BANNER_MS);
+      box.addEventListener('click', e => {
+        const d = e.target.closest('[data-bn]');
+        if (d) { show(+d.dataset.bn); hold = Date.now() + 8000; }
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
   </script>
 
 </body>
