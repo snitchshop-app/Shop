@@ -193,10 +193,11 @@
     display: block;
     position: absolute;
     inset: 0;
-    opacity: 0;
-    transition: opacity .6s;
+    transform: translateX(100%);
+    transition: transform .7s cubic-bezier(.65,0,.35,1);
+    will-change: transform;
   }
-  .banner-item img.on { opacity: 1; }
+  .banner-item img.on { transform: none; }
   .banner-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 6px; z-index: 2; }
   .banner-dots button { width: 7px; height: 7px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.55); box-shadow: 0 0 3px rgba(0,0,0,.35); cursor: pointer; transition: all .25s; }
   .banner-dots button.on { background: #fff; width: 18px; border-radius: 4px; }
@@ -464,7 +465,7 @@
   <div class="scroll no-cart-pad" id="main-scroll">
     <!-- PROMO BANNER -->
     <div class="banner-item" id="banner-promo" style="margin: 16px 0 20px;">
-      <img class="on" src="images/banner-elfliq.webp" alt="Dostawa Elfliq" onerror="this.style.display='none'">
+      <img class="on" src="images/banner-lostmary.webp" alt="Nowość LOST MARY" onerror="this.style.display='none'">
     </div>
 
     <!-- TABS -->
@@ -2804,13 +2805,14 @@ function openModelFromAll(catId, modelId) {
   
   // ===== BANERY (karuzela na górze sklepu) =====
   // Aby dodać nowy baner: wgraj plik do images/ (proporcje 746:400) i dopisz linię w BANNERS.
-  // Banery zmieniają się po kolei, kropki pojawiają się automatycznie, gdy banerów jest więcej niż 1.
+  // Pierwszy na liście pokazuje się jako pierwszy. Banery przesuwają się w lewo po kolei,
+  // kropki pojawiają się automatycznie, gdy banerów jest więcej niż 1.
   (function () {
     const BANNERS = [
-      { src: 'images/banner-elfliq.webp', alt: 'Dostawa Elfliq' },
-      { src: 'images/banner-lostmary.webp', alt: 'Nowość LOST MARY' }
+      { src: 'images/banner-lostmary.webp', alt: 'Nowość LOST MARY' },
+      { src: 'images/banner-elfliq.webp', alt: 'Dostawa Elfliq' }
     ];
-    const BANNER_MS = 3000; // czas jednego banera, ms
+    const BANNER_MS = 6000; // czas jednego banera, ms
     function start() {
       const box = document.getElementById('banner-promo');
       if (!box || BANNERS.length < 2) return;
@@ -2818,18 +2820,25 @@ function openModelFromAll(catId, modelId) {
         '<img src="' + b.src + '" alt="' + b.alt + '" class="' + (i === 0 ? 'on' : '') + '" onerror="this.dataset.bad=1;this.style.display=\'none\'">'
       ).join('') +
         '<div class="banner-dots">' + BANNERS.map((b, i) => '<button type="button" aria-label="' + (i + 1) + '" data-bn="' + i + '" class="' + (i === 0 ? 'on' : '') + '"></button>').join('') + '</div>';
-      const imgs = () => box.querySelectorAll('img');
-      const dots = () => box.querySelectorAll('.banner-dots button');
-      let idx = 0, hold = 0;
-      function show(i) {
-        const n = BANNERS.length; idx = (i + n) % n;
-        imgs().forEach((el, k) => el.classList.toggle('on', k === idx));
-        dots().forEach((el, k) => el.classList.toggle('on', k === idx));
+      let idx = 0, hold = 0, last = 0;
+      function show(i, dir) {
+        const n = BANNERS.length, to = ((i % n) + n) % n, from = idx;
+        if (to === from || Date.now() - last < 750) return;
+        last = Date.now();
+        const d = dir || (to > from ? 1 : -1);
+        const imgs = box.querySelectorAll('img'), inc = imgs[to], out = imgs[from];
+        imgs.forEach((el, k) => { if (k !== from && k !== to) { el.style.transition = 'none'; el.style.transform = 'translateX(100%)'; } });
+        inc.style.transition = 'none'; inc.style.transform = 'translateX(' + (d * 100) + '%)'; void inc.offsetWidth;
+        inc.style.transition = ''; out.style.transition = '';
+        inc.style.transform = 'translateX(0)'; out.style.transform = 'translateX(' + (-d * 100) + '%)';
+        idx = to;
+        box.querySelectorAll('.banner-dots button').forEach((el, k) => el.classList.toggle('on', k === to));
       }
       function next() {
-        for (let s = 1; s <= BANNERS.length; s++) {
+        const imgs = box.querySelectorAll('img');
+        for (let s = 1; s < BANNERS.length; s++) {
           const k = (idx + s) % BANNERS.length;
-          if (!imgs()[k].dataset.bad) { show(k); return; }
+          if (!imgs[k].dataset.bad) { show(k, 1); return; }
         }
       }
       setInterval(() => { if (Date.now() >= hold && !document.hidden) next(); }, BANNER_MS);
@@ -2837,6 +2846,12 @@ function openModelFromAll(catId, modelId) {
         const d = e.target.closest('[data-bn]');
         if (d) { show(+d.dataset.bn); hold = Date.now() + 8000; }
       });
+      let sx = null;
+      box.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+      box.addEventListener('touchend', e => {
+        if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+        if (Math.abs(dx) > 40) { show(idx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); hold = Date.now() + 8000; }
+      }, { passive: true });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   })();
